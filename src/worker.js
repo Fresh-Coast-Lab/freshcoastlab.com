@@ -15,31 +15,23 @@ import { DurableObject } from 'cloudflare:workers';
 // POST /api/furniture/vote  -> { id, sofa, loveseat, chair } casts or replaces that browser's vote, answers tallies
 // One Durable Object holds every vote, keyed by a random id the browser keeps, so voting again replaces the old
 // vote instead of adding one. Nothing about the voter is stored: no name, no address, only the three colours.
-const VOTE_PIECES = ['sofa', 'loveseat', 'chair'];
 const VOTE_COLORS = ['pebble', 'avocado', 'teal', 'graphite', 'sunflower', 'frenchblue', 'smoke'];
 const VOTE_MAX = 3000; // more than enough for friends and family; stops the store growing without limit
 
 export class FurnitureVotes extends DurableObject {
   async load() {
     if (this.votes) return;
-    this.votes = await this.ctx.storage.list({ prefix: 'v:' }); // Map of 'v:<id>' -> 'sofa|loveseat|chair'
+    this.votes = await this.ctx.storage.list({ prefix: 'c:' }); // Map of 'c:<id>' -> colour
   }
   tally() {
-    const pieces = {}; for (const p of VOTE_PIECES) pieces[p] = {};
-    const combos = {};
-    for (const v of this.votes.values()) {
-      const c = v.split('|');
-      VOTE_PIECES.forEach((p, i) => { pieces[p][c[i]] = (pieces[p][c[i]] || 0) + 1; });
-      combos[v] = (combos[v] || 0) + 1;
-    }
-    const top = Object.entries(combos).sort((a, b) => b[1] - a[1]).slice(0, 5)
-      .map(([k, n]) => { const c = k.split('|'); return { sofa: c[0], loveseat: c[1], chair: c[2], n }; });
-    return { total: this.votes.size, pieces, combos: top };
+    const colors = {};
+    for (const v of this.votes.values()) colors[v] = (colors[v] || 0) + 1;
+    return { total: this.votes.size, colors };
   }
   async results() { await this.load(); return this.tally(); }
   async vote(id, value) {
     await this.load();
-    const key = 'v:' + id;
+    const key = 'c:' + id;
     if (!this.votes.has(key) && this.votes.size >= VOTE_MAX) return { full: true };
     await this.ctx.storage.put(key, value);
     this.votes.set(key, value);
@@ -56,8 +48,8 @@ async function furnitureVote(request, env, url) {
     if (text.length > 400) return json({ error: 'too large' }, 413);
     let b; try { b = JSON.parse(text); } catch { return json({ error: 'bad json' }, 400); }
     if (!b || typeof b.id !== 'string' || !/^[a-f0-9-]{16,40}$/.test(b.id)) return json({ error: 'bad id' }, 400);
-    if (!VOTE_PIECES.every((p) => VOTE_COLORS.includes(b[p]))) return json({ error: 'bad colour' }, 400);
-    const out = await stub.vote(b.id, VOTE_PIECES.map((p) => b[p]).join('|'));
+    if (!VOTE_COLORS.includes(b.color)) return json({ error: 'bad colour' }, 400);
+    const out = await stub.vote(b.id, b.color);
     return out.full ? json({ error: 'voting is closed' }, 409) : json(out);
   }
   return json({ error: 'not found' }, 404);
