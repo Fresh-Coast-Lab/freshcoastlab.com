@@ -53,6 +53,22 @@ tr.total td{border-bottom:0;font-weight:600;padding-top:8px}
 ul{margin:0;padding-left:18px;color:var(--muted);font-size:13px;display:flex;flex-direction:column;gap:5px}
 ul b{color:var(--fg);font-weight:600}
 @media (max-width:760px){ .controls{grid-template-columns:minmax(0,1fr)} .cols{grid-template-columns:minmax(0,1fr)} }
+#vote{gap:0}
+#vote .row{margin-top:10px}
+button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:600;padding:9px 16px}
+button.primary:disabled{opacity:.55;cursor:default}
+#results{margin-top:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 22px}
+#results[hidden]{display:none}
+#results h3{font-family:var(--display);font-size:13px;font-weight:600;margin:0 0 6px}
+#results .bar{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:8px;font-size:12.5px;padding:3px 0}
+#results .chip{width:22px;height:22px;border-radius:4px;border:1px solid var(--line)}
+#results .track{position:relative;height:22px;border-radius:4px;background:var(--bg);overflow:hidden}
+#results .fill{position:absolute;inset:0 auto 0 0;background:var(--accent);opacity:.35}
+#results .nm{position:relative;padding-left:7px;line-height:22px;white-space:nowrap}
+#results .n{font-variant-numeric:tabular-nums;color:var(--muted)}
+#results .combo{grid-column:1/-1;font-size:12.5px;color:var(--muted);margin:0}
+#results .combo b{color:var(--fg);font-weight:600}
+@media (max-width:760px){ #results{grid-template-columns:minmax(0,1fr)} }
 </style>
 </head>
 <body>
@@ -72,6 +88,13 @@ ul b{color:var(--fg);font-weight:600}
     <div class="row" id="colors" role="group" aria-label="Elliot colours"></div>
   </div>
 
+  <section id="vote">
+    <h2>Which would you pick?</h2>
+    <p class="note" id="voteLine">Set each piece to the colour you like best, then vote. You can change your mind and vote again.</p>
+    <div class="row"><button id="voteBtn" class="primary">Vote for this combination</button></div>
+    <p class="note" id="voteMsg" role="status" aria-live="polite"></p>
+    <div id="results" hidden></div>
+  </section>
 </div>
 
 <script>
@@ -120,11 +143,41 @@ function render(){
   const tg=PIECES.filter(p=>target==='all'||p[0]===target), cb=$('colors'); cb.innerHTML='';
   COLORS.forEach(c=>{ const b=document.createElement('button'); b.id='color-'+c[0]; b.setAttribute('aria-pressed',tg.every(p=>pick[p[0]]===c[0]));
     b.innerHTML='<span class="chip" style="background:'+c[2]+'"></span><span><span class="nm">'+c[1]+'</span><span class="st">'+c[3]+'</span></span>';
-    b.onclick=()=>{ tg.forEach(p=>pick[p[0]]=c[0]); try{ localStorage.setItem(KEY,JSON.stringify(pick)); }catch(e){} render(); draw(); }; cb.appendChild(b); });
+    b.onclick=()=>{ tg.forEach(p=>pick[p[0]]=c[0]); try{ localStorage.setItem(KEY,JSON.stringify(pick)); }catch(e){} render(); draw(); document.dispatchEvent(new Event('pickchange')); }; cb.appendChild(b); });
   if($('sum')) $('sum').innerHTML=PIECES.map(p=>{ const c=COLORS.find(q=>q[0]===pick[p[0]]); return '<tr><td>'+p[1]+'</td><td>'+c[1]+'</td></tr>'; }).join(''); }
+window.__pick=()=>Object.assign({},pick);   /* read by the vote section on the public copy */
 render(); draw();
 /* warm the other colours in the background so switching is instant */
 setTimeout(()=>PIECES.forEach(p=>COLORS.forEach(c=>c[0]!=='pebble'&&img('img/'+p[0]+'-'+c[0]+'.webp').catch(()=>{}))),1200);
+})();
+</script>
+<script>
+/* Voting: one vote per browser (a random id kept in localStorage), replaceable. The server stores only the three colours. */
+(function(){
+const $=id=>document.getElementById(id), P=[['sofa','Sofa'],['loveseat','Loveseat'],['chair','Chair']];
+const C={pebble:['Pebble','#aea290'],avocado:['Avocado','#55553a'],teal:['Teal','#2c4342'],graphite:['Graphite','#4d4c4b'],sunflower:['Sunflower','#b18636'],frenchblue:['French Blue','#5f6974'],smoke:['Smoke','#85898f']};
+const KEY='furniture-vote-v1'; let mine=null; try{ mine=JSON.parse(localStorage.getItem(KEY)); }catch(e){}
+const same=()=>mine&&mine.pick&&P.every(p=>mine.pick[p[0]]===window.__pick()[p[0]]);
+const words=k=>P.map(p=>p[1].toLowerCase()+' in '+C[k[p[0]]][0]).join(', ');
+function state(){ const b=$('voteBtn'); if(!mine||!mine.pick){ b.textContent='Vote for this combination'; b.disabled=false; return; }
+  b.textContent=same()?'This is your vote':'Change my vote to this'; b.disabled=same(); }
+function show(t){ if(!t||!t.pieces) return; const r=$('results'); r.innerHTML='';
+  P.forEach(p=>{ const d=document.createElement('div'), h=document.createElement('h3'); h.textContent=p[1]; d.appendChild(h);
+    const rows=Object.keys(C).map(k=>[k,t.pieces[p[0]][k]||0]).sort((a,b)=>b[1]-a[1]), max=Math.max(1,...rows.map(x=>x[1]));
+    rows.forEach(x=>{ const row=document.createElement('div'); row.className='bar';
+      row.innerHTML='<span class="chip" style="background:'+C[x[0]][1]+'"></span><span class="track"><span class="fill" style="width:'+Math.round(100*x[1]/max)+'%"></span><span class="nm">'+C[x[0]][0]+'</span></span><span class="n">'+x[1]+'</span>'; d.appendChild(row); });
+    r.appendChild(d); });
+  const top=(t.combos||[])[0], line=document.createElement('p'); line.className='combo';
+  line.innerHTML=t.total+(t.total===1?' vote':' votes')+' so far.'+(top&&top.n>1?' Most picked together: <b>'+words(top)+'</b> ('+top.n+').':''); r.appendChild(line); r.hidden=false; }
+async function vote(){ const b=$('voteBtn'), pick=window.__pick(), id=(mine&&mine.id)||crypto.randomUUID(); b.disabled=true; $('voteMsg').textContent='Sending your vote';
+  try{ const res=await fetch('/api/furniture/vote',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({id},pick))}), t=await res.json();
+    if(!res.ok) throw new Error(t.error||res.status);
+    mine={id,pick}; try{ localStorage.setItem(KEY,JSON.stringify(mine)); }catch(e){}
+    $('voteMsg').textContent='Thanks. Your vote: '+words(pick)+'.'; show(t); }
+  catch(e){ $('voteMsg').textContent='The vote did not go through ('+(e&&e.message||e)+'). Try again in a moment.'; }
+  state(); }
+$('voteBtn').onclick=vote; document.addEventListener('pickchange',state); state();
+if(mine&&mine.pick){ $('voteMsg').textContent='Your vote: '+words(mine.pick)+'.'; fetch('/api/furniture/votes').then(r=>r.ok?r.json():null).then(show).catch(()=>{}); }
 })();
 </script>
 </body>
