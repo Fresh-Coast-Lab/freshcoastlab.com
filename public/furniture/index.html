@@ -72,24 +72,6 @@ ul b{color:var(--fg);font-weight:600}
     <div class="row" id="colors" role="group" aria-label="Elliot colours"></div>
   </div>
 
-  <div class="cols">
-    <section>
-      <h2>Selection</h2>
-      <table id="sum"></table>
-      <p class="note">Pebble, Avocado, Teal and Graphite are stocked. Sunflower is a special order. French Blue and Smoke are in-store special-order fabrics.</p>
-    </section>
-    <section>
-      <h2>How exact this picture is</h2>
-      <ul>
-        <li><b>Furniture:</b> drawn by Gemini as real 3D furniture from the room model's layout and Gardner-White's product pictures. It is a likeness of the Elliot, not a product photo: tufting, seams and leg angle are approximate.</li>
-        <li><b>Size check:</b> each piece was measured against the model's outline (sofa 92.25&quot;, loveseat 76.5&quot;, chair 39.5&quot; wide, each 37&quot; deep, 33.5&quot; high). Gemini drew the sofa 7% too wide and the loveseat about 12&quot; too short, so both were resized sideways to the model's exact width. The chair was within 2% and is untouched; it sits a few inches left of the model's spot.</li>
-        <li><b>View:</b> the camera stands at the TV wall and takes in about 108 degrees, as wide as a phone's 0.5x lens. A flat wide-angle picture stretches whatever is off to the sides, which made the loveseat look longer than the sofa. This version is projected the way a phone panorama is, so pieces at the sides keep their true proportion. The trade: long straight lines such as the rug edge and the ceiling line bow slightly, and less of the ceiling shows.</li>
-        <li><b>Room:</b> drawn by Gemini from the model and photos of the room. Walls, bay, door, curtains and ceiling line up with the model; window reflections, floor grain, vent and outlets are invented.</li>
-        <li><b>Still assumed:</b> the 45 degree bay angle, the 22&quot; sill height and the rug size. The sofa's fit in the bay depends on the first.</li>
-        <li><b>Colour:</b> the other four colours are the same photo with only the fabric recoloured to Gardner-White's swatch colour, keeping this room's light and shade. French Blue and Smoke have no online swatch, so their colour was read from phone photos of the store swatches, corrected for the warm light using the white card: treat those two as close, not exact.</li>
-      </ul>
-    </section>
-  </div>
 </div>
 
 <script>
@@ -139,7 +121,7 @@ function render(){
   COLORS.forEach(c=>{ const b=document.createElement('button'); b.id='color-'+c[0]; b.setAttribute('aria-pressed',tg.every(p=>pick[p[0]]===c[0]));
     b.innerHTML='<span class="chip" style="background:'+c[2]+'"></span><span><span class="nm">'+c[1]+'</span><span class="st">'+c[3]+'</span></span>';
     b.onclick=()=>{ tg.forEach(p=>pick[p[0]]=c[0]); try{ localStorage.setItem(KEY,JSON.stringify(pick)); }catch(e){} render(); draw(); }; cb.appendChild(b); });
-  $('sum').innerHTML=PIECES.map(p=>{ const c=COLORS.find(q=>q[0]===pick[p[0]]); return '<tr><td>'+p[1]+'</td><td>'+c[1]+'</td></tr>'; }).join(''); }
+  if($('sum')) $('sum').innerHTML=PIECES.map(p=>{ const c=COLORS.find(q=>q[0]===pick[p[0]]); return '<tr><td>'+p[1]+'</td><td>'+c[1]+'</td></tr>'; }).join(''); }
 render(); draw();
 /* warm the other colours in the background so switching is instant */
 setTimeout(()=>PIECES.forEach(p=>COLORS.forEach(c=>c[0]!=='pebble'&&img('img/'+p[0]+'-'+c[0]+'.webp').catch(()=>{}))),1200);
