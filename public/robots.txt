@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /tv/
 
 Sitemap: https://freshcoastlab.com/sitemap.xml
